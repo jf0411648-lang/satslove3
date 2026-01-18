@@ -1,0 +1,217 @@
+from flask import Flask, render_template_string, request, redirect, url_for
+import random
+
+app = Flask(__name__)
+
+# ======================
+# ESTADO
+# ======================
+wallet = {
+    "plan": "FREE",
+    "sats": 0,
+    "withdrawals": []
+}
+
+REWARDS = {
+    "FREE": 1,
+    "PREMIUM": 5,
+    "VIP": 10
+}
+
+PLANS = {
+    "FREE": "Gratis",
+    "PREMIUM": "Premium",
+    "VIP": "VIP"
+}
+
+TIPS_ESTUDIO = [
+    "Estudia 25 minutos y descansa 5.",
+    "La constancia vence a la motivación.",
+    "Explicar lo aprendido refuerza la memoria."
+]
+
+TIPS_RELACIONES = [
+    "La comunicación honesta fortalece la relación.",
+    "Escuchar también es amar.",
+    "El respeto es amor en acción."
+]
+
+# ======================
+# HTML
+# ======================
+HTML = """
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>SatsTips</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body {
+    margin:0;
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #0f172a, #020617);
+    color: white;
+}
+.header {
+    padding: 20px;
+    text-align: center;
+    font-size: 26px;
+    font-weight: bold;
+}
+.container { padding: 20px; }
+.card {
+    background: #020617;
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.4);
+}
+.stats {
+    display: flex;
+    justify-content: space-between;
+    font-size: 18px;
+}
+button {
+    width: 100%;
+    padding: 14px;
+    font-size: 16px;
+    border-radius: 12px;
+    border: none;
+    cursor: pointer;
+    margin-top: 10px;
+}
+.study { background: #22c55e; }
+.love { background: #ec4899; }
+.premium { background: #6366f1; }
+.vip { background: #f59e0b; }
+.withdraw { background: #ef4444; }
+input {
+    width:100%;
+    padding:12px;
+    border-radius:10px;
+    border:none;
+    margin-top:10px;
+}
+.tip {
+    font-size: 18px;
+    line-height: 1.4;
+}
+small { opacity: .7; }
+</style>
+</head>
+
+<body>
+<div class="header">💡 SatsTips</div>
+
+<div class="container">
+
+<div class="card">
+<div class="stats">
+<span>Plan: {{plan}}</span>
+<span>SATS: {{sats}}</span>
+</div>
+</div>
+
+<div class="card">
+<form action="/estudio"><button class="study">📚 Tip de Estudio</button></form>
+<form action="/relaciones"><button class="love">❤️ Tip de Pareja</button></form>
+</div>
+
+<div class="card">
+<h3>🚀 Planes</h3>
+<form action="/upgrade/PREMIUM"><button class="premium">Premium (+5 SATS)</button></form>
+<form action="/upgrade/VIP"><button class="vip">VIP (+10 SATS)</button></form>
+</div>
+
+<div class="card">
+<h3>💸 Retirar SATS</h3>
+<form action="/withdraw" method="post">
+<input name="wallet" placeholder="Wallet BTC / Lightning" required>
+<button class="withdraw">Solicitar Retiro</button>
+</form>
+<small>Mínimo simbólico. Registro de solicitud.</small>
+</div>
+
+{% if tip %}
+<div class="card">
+<div class="tip">“{{tip}}”</div>
+</div>
+{% endif %}
+
+{% if msg %}
+<div class="card">
+{{msg}}
+</div>
+{% endif %}
+
+</div>
+</body>
+</html>
+"""
+
+# ======================
+# RUTAS
+# ======================
+@app.route("/")
+def index():
+    return render_template_string(
+        HTML,
+        plan=wallet["plan"],
+        sats=wallet["sats"],
+        tip=None,
+        msg=None
+    )
+
+@app.route("/estudio")
+def estudio():
+    tip = random.choice(TIPS_ESTUDIO)
+    wallet["sats"] += REWARDS[wallet["plan"]]
+    return render_template_string(
+        HTML,
+        plan=wallet["plan"],
+        sats=wallet["sats"],
+        tip=tip,
+        msg=None
+    )
+
+@app.route("/relaciones")
+def relaciones():
+    tip = random.choice(TIPS_RELACIONES)
+    wallet["sats"] += REWARDS[wallet["plan"]]
+    return render_template_string(
+        HTML,
+        plan=wallet["plan"],
+        sats=wallet["sats"],
+        tip=tip,
+        msg=None
+    )
+
+@app.route("/upgrade/<plan>")
+def upgrade(plan):
+    if plan in PLANS:
+        wallet["plan"] = plan
+    return redirect(url_for("index"))
+
+@app.route("/withdraw", methods=["POST"])
+def withdraw():
+    w = request.form["wallet"]
+    if wallet["sats"] <= 0:
+        msg = "❌ No tienes SATS."
+    else:
+        wallet["withdrawals"].append({"wallet": w, "amount": wallet["sats"]})
+        wallet["sats"] = 0
+        msg = f"✅ Retiro solicitado a {w}"
+    return render_template_string(
+        HTML,
+        plan=wallet["plan"],
+        sats=wallet["sats"],
+        tip=None,
+        msg=msg
+    )
+
+# ======================
+# RUN
+# ======================
+if __name__ == "__main__":
+    app.run(debug=True)
